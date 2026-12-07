@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMOG, tekstiliigi ja keeletaseme analüütika</title>
+  <!-- Inter kirjatüüp ja Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js interaktiivsete jooniste jaoks -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            paper: '#f8f7f4',
+            ink: '#16202a',
+            muted: '#52606d',
+            accent: '#0f766e',
+            accentSoft: '#ccfbf1',
+            violetTag: '#6d28d9',
+            amberTag: '#b45309'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8f7f4;
+      color: #16202a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+    @media (min-width: 1024px) {
+      .chart-wrap {
+        height: 310px;
+      }
+    }
+    .custom-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-teal-100 selection:text-teal-900">
+  <!-- Ülemine päis -->
+  <header class="border-b border-stone-200/90 bg-white/90 backdrop-blur-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-800">
+          <span class="inline-block w-2 h-2 rounded-full bg-teal-600"></span>
+          Keeleõppijate eksamitekstide korpus · SMOG-analüüs
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+          SMOG-indeksi, tekstiliigi ja keeletaseme uurija
+        </h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <span class="px-3 py-1.5 rounded-full bg-stone-100 border border-stone-200 font-medium">
+          Täistekste: <strong id="headerTotalCount" class="text-slate-900">190</strong>
+        </span>
+        <button
+          id="resetAllBtn"
+          type="button"
+          class="px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-medium transition cursor-pointer"
+        >
+          Lähtesta filtrid
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Teavitus katkenud rea kohta -->
+    <div class="rounded-xl bg-amber-50/90 border border-amber-200/80 px-4 py-3 text-xs sm:text-sm text-amber-950 flex items-start gap-3">
+      <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 font-bold text-xs">i</span>
+      <p>
+        <strong>Andmestiku märkus:</strong> Analüüs ja statistika põhinevad <strong>190 täielikul tekstireal</strong>. Sisendi viimane rida (<code class="px-1 py-0.5 rounded bg-amber-100 font-mono text-xs">B1_2018III_003-041.txt,B1,2018III,descr</code>) on lähteandmetes katkenud ning on täistekstide statistikast välja jäetud.
+      </p>
+    </div>
+
+    <!-- Mitmikvalikuga filtrite paneel -->
+    <section aria-label="Filtrid" class="rounded-2xl bg-white border border-stone-200/90 shadow-sm p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-stone-100 pb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Vali tunnused (soovi korral mitu)</h2>
+          <p class="text-xs text-slate-500">Kõik KPI-näitajad, joonised ja tekstitabel uuenevad valikute järgi koheselt.</p>
+        </div>
+        <div id="activeFilterSummary" class="text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200/70 px-3 py-1.5 rounded-lg">
+          Aktiivne valik: kõik andmed
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 1. Keeletase -->
+        <div class="lg:col-span-3 rounded-xl bg-stone-50/80 border border-stone-200/70 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">1. Keeletase</span>
+              <button type="button" id="selectAllLevelsBtn" class="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer">
+                Vali kõik
+              </button>
+            </div>
+            <div id="levelFilterGroup" class="flex flex-wrap gap-2">
+              <label class="cursor-pointer select-none">
+                <input type="checkbox" value="A2" class="sr-only level-checkbox" checked />
+                <span class="filter-chip inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold border transition">
+                  <span>A2</span>
+                  <span id="countLevelA2" class="text-xs opacity-75">(180)</span>
+                </span>
+              </label>
+              <label class="cursor-pointer select-none">
+                <input type="checkbox" value="B1" class="sr-only level-checkbox" checked />
+                <span class="filter-chip inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold border transition">
+                  <span>B1</span>
+                  <span id="countLevelB1" class="text-xs opacity-75">(10)</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-3">
+            B1-tasemel on valimis vaid kirjeldavad/jutustavad tekstid.
+          </p>
+        </div>
+
+        <!-- 2. Tekstiliik -->
+        <div class="lg:col-span-4 rounded-xl bg-stone-50/80 border border-stone-200/70 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">2. Tekstiliik</span>
+              <button type="button" id="selectAllGenresBtn" class="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer">
+                Vali kõik
+              </button>
+            </div>
+            <div id="genreFilterGroup" class="flex flex-col sm:flex-row lg:flex-col gap-2">
+              <label class="cursor-pointer select-none">
+                <input type="checkbox" value="personal letter" class="sr-only genre-checkbox" checked />
+                <span class="filter-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium border transition">
+                  <span>Isiklik kiri <span class="text-xs opacity-75 font-mono">(personal letter)</span></span>
+                  <span id="countGenreLetter" class="text-xs font-semibold opacity-80">120</span>
+                </span>
+              </label>
+              <label class="cursor-pointer select-none">
+                <input type="checkbox" value="description/narration" class="sr-only genre-checkbox" checked />
+                <span class="filter-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium border transition">
+                  <span>Kirjeldus / jutustus <span class="text-xs opacity-75 font-mono">(description/narration)</span></span>
+                  <span id="countGenreDesc" class="text-xs font-semibold opacity-80">70</span>
+                </span>
+              </label>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-3">
+            Võid valida ühe või mõlemad tekstiliigid.
+          </p>
+        </div>
+
+        <!-- 3. SMOG-indeksi mitmikvahemikud + täpsuspiirid -->
+        <div class="lg:col-span-5 rounded-xl bg-stone-50/80 border border-stone-200/70 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">3. SMOG-indeks (vahemikud ja täpsuspiir)</span>
+            <button type="button" id="selectAllSmogBucketsBtn" class="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer">
+              Kõik vahemikud
+            </button>
+          </div>
+
+          <!-- Mitmikvalikuga SMOG-vahemikud -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" value="low" data-min="5.0" data-max="8.5" class="sr-only smog-bucket" checked />
+              <span class="filter-chip block px-2.5 py-2 rounded-xl border text-center transition">
+                <span class="block text-xs font-bold">&lt; 8,5</span>
+                <span class="block text-[11px] opacity-80">Madal</span>
+              </span>
+            </label>
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" value="mid_low" data-min="8.5" data-max="10.5" class="sr-only smog-bucket" checked />
+              <span class="filter-chip block px-2.5 py-2 rounded-xl border text-center transition">
+                <span class="block text-xs font-bold">8,5–10,5</span>
+                <span class="block text-[11px] opacity-80">Keskm.-madal</span>
+              </span>
+            </label>
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" value="mid_high" data-min="10.5" data-max="12.5" class="sr-only smog-bucket" checked />
+              <span class="filter-chip block px-2.5 py-2 rounded-xl border text-center transition">
+                <span class="block text-xs font-bold">10,5–12,5</span>
+                <span class="block text-[11px] opacity-80">Keskm.-kõrge</span>
+              </span>
+            </label>
+            <label class="cursor-pointer select-none">
+              <input type="checkbox" value="high" data-min="12.5" data-max="20.0" class="sr-only smog-bucket" checked />
+              <span class="filter-chip block px-2.5 py-2 rounded-xl border text-center transition">
+                <span class="block text-xs font-bold">&gt; 12,5</span>
+                <span class="block text-[11px] opacity-80">Kõrge</span>
+              </span>
+            </label>
+          </div>
+
+          <!-- Täpsem min/max SMOG piir -->
+          <div class="pt-1 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+            <span class="text-slate-600 font-medium shrink-0">Täpsuspiir (SMOG):</span>
+            <div class="flex items-center gap-2 flex-1">
+              <label class="flex items-center gap-1.5 flex-1">
+                <span class="text-slate-500">Min</span>
+                <input
+                  id="smogMinInput"
+                  type="number"
+                  step="0.1"
+                  min="5.0"
+                  max="16.0"
+                  value="5.8"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 font-medium focus:border-teal-600 focus:outline-none"
+                />
+              </label>
+              <span class="text-slate-400">–</span>
+              <label class="flex items-center gap-1.5 flex-1">
+                <span class="text-slate-500">Max</span>
+                <input
+                  id="smogMaxInput"
+                  type="number"
+                  step="0.1"
+                  min="5.0"
+                  max="16.0"
+                  value="15.3"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 font-medium focus:border-teal-600 focus:outline-none"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tühi olek, kui filtrid ei anna ühtegi rida -->
+    <div id="emptyStateBox" class="hidden rounded-2xl bg-white border border-rose-200 p-8 text-center space-y-3 shadow-sm">
+      <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-rose-100 text-rose-700 font-bold">!</div>
+      <h3 class="text-base font-semibold text-slate-900">Valitud filtrite kombinatsioonile ei vasta ükski tekst</h3>
+      <p class="text-sm text-slate-600 max-w-md mx-auto">
+        Proovi valida juurde mõni keeletase, tekstiliik või SMOG-vahemik või taasta algseis.
+      </p>
+      <button
+        id="emptyResetBtn"
+        type="button"
+        class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition cursor-pointer"
+      >
+        Taasta kõik filtrid
+      </button>
+    </div>
+
+    <!-- Põhinäitajate (KPI) kaardid -->
+    <section id="kpiSection" aria-label="Statistilised kokkuvõtted" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Valitud tekste</div>
+        <div class="mt-2 flex items-baseline gap-2.5">
+          <span id="kpiCount" class="text-3xl font-bold text-slate-900">190</span>
+          <span id="kpiShare" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800">100,0% valimist</span>
+        </div>
+        <p id="kpiBreakdown" class="mt-2 text-xs text-slate-500">A2: 180 · B1: 10</p>
+      </div>
+
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">SMOG keskmine &amp; mediaan</div>
+        <div class="mt-2 flex items-baseline gap-3">
+          <span id="kpiSmogMean" class="text-3xl font-bold text-teal-800">9,99</span>
+          <span class="text-xs text-slate-600">Mediaan: <strong id="kpiSmogMedian" class="text-slate-900">9,73</strong></span>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">
+          SD: <strong id="kpiSmogSd" class="text-slate-700">1,63</strong> · Vahemik: <strong id="kpiSmogRange" class="text-slate-700">5,82–15,25</strong>
+        </p>
+      </div>
+
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Keskmine lausepikkus</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiSentLen" class="text-3xl font-bold text-slate-900">6,44</span>
+          <span class="text-xs text-slate-500">sõna / lause</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">
+          Keskm. sõnu tekstis: <strong id="kpiWordsAvg" class="text-slate-700">49,9</strong>
+        </p>
+      </div>
+
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Paljusilbilised sõnad</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiPolysyllRatio" class="text-3xl font-bold text-violet-800">23,4%</span>
+          <span class="text-xs text-slate-500">kõigist sõnadest</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">
+          Seos SMOG-iga valimis: <strong id="kpiPolysyllCorr" class="text-slate-700">r = 0,84</strong>
+        </p>
+      </div>
+    </section>
+
+    <!-- Interaktiivsed joonised (2x2 ruudustik) -->
+    <section id="chartsSection" aria-label="Joonised" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Joonis 1: SMOG-i jaotus -->
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm flex flex-col">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900">1. SMOG-indeksi jaotus valitud tekstides</h3>
+            <p class="text-xs text-slate-500">Tekstide arv SMOG-vahemike kaupa</p>
+          </div>
+          <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-stone-100 text-slate-700">Jaotus</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartSmogDist"></canvas>
+        </div>
+      </div>
+
+      <!-- Joonis 2: SMOG tekstiliigi ja keeletaseme lõikes -->
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm flex flex-col">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900">2. SMOG tekstiliigi ja keeletaseme lõikes</h3>
+            <p class="text-xs text-slate-500">Keskmine SMOG (tulp) ning min–max vahemik (markerid)</p>
+          </div>
+          <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-violet-50 text-violet-800">Rühmade võrdlus</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartGroupCompare"></canvas>
+        </div>
+      </div>
+
+      <!-- Joonis 3: SMOG vs lausepikkus / paljusilbilised sõnad -->
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900">3. SMOG ja tekstikeerukuse seos</h3>
+            <p id="scatterSubtitle" class="text-xs text-slate-500">Iga punkt on üks tekst (värv tähistab tekstiliiki)</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-stone-100 p-1 border border-stone-200/80 self-start">
+            <button
+              type="button"
+              data-xaxis="polysyll"
+              class="scatter-axis-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition cursor-pointer"
+            >
+              Paljusilbilised (%)
+            </button>
+            <button
+              type="button"
+              data-xaxis="sentlen"
+              class="scatter-axis-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+            >
+              Lausepikkus
+            </button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartScatter"></canvas>
+        </div>
+      </div>
+
+      <!-- Joonis 4: SMOG eksamiaegade lõikes -->
+      <div class="rounded-2xl bg-white border border-stone-200/90 p-5 shadow-sm flex flex-col">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900">4. Keskmine SMOG eksamiaegade lõikes</h3>
+            <p class="text-xs text-slate-500">Eksamiperioodide keskmine SMOG valitud tekstides</p>
+          </div>
+          <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-teal-50 text-teal-800">Ajaline lõige</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartExamSession"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Analüütilised tähelepanekud -->
+    <section aria-label="Analüütilised tähelepanekud" class="rounded-2xl bg-white border border-stone-200/90 p-5 sm:p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-slate-900 mb-3">Olulisemad ja vähem ilmsed seosed andmestikus</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="rounded-xl bg-stone-50 border border-stone-200/70 p-4">
+          <div class="font-semibold text-slate-900 mb-1">Paljusilbilised sõnad vs. kogumaht</div>
+          <p>
+            SMOG sõltub tugevalt <strong>paljusilbiliste sõnade osakaalust</strong> sõnades, mitte niivõrd teksti kogupikkusest. Ka lühem tekst võib omada kõrget SMOG-indeksit, kui selles on rohkem pikki sõnu.
+          </p>
+        </div>
+        <div class="rounded-xl bg-stone-50 border border-stone-200/70 p-4">
+          <div class="font-semibold text-slate-900 mb-1">Kattuvus A2 ja B1 vahel</div>
+          <p>
+            A2-taseme kirjeldavad ja jutustavad tekstid (<code class="font-mono text-xs">description/narration</code>) on keskmiselt kõrgema SMOG-iga kui A2 isiklikud kirjad ning ulatuvad sageli B1-taseme väärtuste piirkonda.
+          </p>
+        </div>
+        <div class="rounded-xl bg-stone-50 border border-stone-200/70 p-4">
+          <div class="font-semibold text-slate-900 mb-1">Struktuurne nihe eksamiaegades</div>
+          <p>
+            Valimis esinevad isiklikud kirjad üksnes A2-tasemel ja B1-tekstid üksnes kirjelduste/jutustustena (sh <code class="font-mono text-xs">2018III</code> rühmas), mistõttu eksamiaegade erinevusi mõjutab valimi sisemine jaotus.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filtreeritud tekstide tabel -->
+    <section id="tableSection" aria-label="Tekstide tabel" class="rounded-2xl bg-white border border-stone-200/90 p-5 sm:p-6 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Filtreeritud tekstide loetelu</h2>
+          <p id="tableCountLabel" class="text-xs text-slate-500">Kuvatakse 190 kirjet (sorteeritav veergude päisest)</p>
+        </div>
+        <div class="relative w-full sm:w-72">
+          <input
+            id="tableSearchInput"
+            type="text"
+            placeholder="Otsi failinime või eksamiaega..."
+            class="w-full rounded-xl border border-slate-300 bg-stone-50/70 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-teal-600 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto custom-scroll rounded-xl border border-slate-200">
+        <table class="min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm">
+          <thead class="bg-slate-50 text-slate-700 font-semibold select-none">
+            <tr>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100" data-sort="fail">Fail <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100" data-sort="tase">Tase <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100" data-sort="eksamiaeg">Eksamiaeg <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100" data-sort="tekstiliik">Tekstiliik <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100 text-right" data-sort="SMOG">SMOG <span class="sort-arrow text-teal-700">↓</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100 text-right" data-sort="sonad">Sõnad <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100 text-right" data-sort="lausepikkus">Lausepikkus <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100 text-right" data-sort="polysyllPct">Paljusilbil. % <span class="sort-arrow text-slate-400">↕</span></th>
+              <th class="px-3.5 py-3 cursor-pointer hover:bg-slate-100 text-right" data-sort="TTR">TTR <span class="sort-arrow text-slate-400">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody" class="divide-y divide-slate-100 bg-white text-slate-800"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Kogu 190 täisteksti andmestik CSV kujul (viimane katkenud rida B1_2018III_003-041.txt on teadlikult välja jäetud).
+     */
+    const RAW_CSV = `fail,tase,eksamiaeg,tekstiliik,sonad,laused,sonapikkus,lausepikkus,LIX,SMOG,FK,silbid,paljusilbilised_sonad,lemmad,TTR,RTTR,Uber,Maas,MTLD,CVV,leks_tihedus,S_abstr,harv_5000,harv_4000,harv_3000,harv_2000,harv_1000
+A2_2018III_001-006.txt,A2,2018III,personal letter,34,7,4.324,4.857,11,6.183,7.475,61,2,28,0.833,4.564,63.449,0.016,126,2,0.467,1.714,0.059,0.059,0.059,0.118,0.147
+A2_2018III_001-007.txt,A2,2018III,personal letter,28,4,4.893,7,28,9.516,10.74,56,5,23,0.8,4,46.433,0.022,58.333,1.069,0.48,2,0.107,0.107,0.107,0.143,0.214
+A2_2018III_001-030.txt,A2,2018III,personal letter,53,7,4.321,7.571,21,9.236,7.178,89,8,38,0.706,5.041,44.384,0.023,104.04,1.789,0.51,1.833,0.038,0.038,0.038,0.094,0.132
+A2_2018III_002-011.txt,A2,2018III,personal letter,46,11,4.717,4.182,22,8.296,8.615,88,9,32,0.689,4.621,38.883,0.026,81,2.268,0.533,1.667,0.043,0.043,0.065,0.109,0.217
+A2_2018III_002-012.txt,A2,2018III,personal letter,64,11,4.641,5.818,17,8.296,9.542,124,9,38,0.581,4.572,31.333,0.032,42.864,2.079,0.484,1.462,0.062,0.062,0.062,0.109,0.172
+A2_2018III_002-015.txt,A2,2018III,personal letter,39,9,4.769,4.333,17,8.842,9.397,77,9,28,0.703,4.274,36.956,0.027,76.664,1.919,0.378,1.5,0.026,0.026,0.051,0.103,0.154
+A2_2018III_002-032.txt,A2,2018III,personal letter,44,10,4.773,4.4,20,7.909,8.921,85,7,33,0.738,4.783,46.003,0.022,82.32,1.837,0.452,1.556,0.114,0.114,0.136,0.159,0.227
+A2_2018III_002-033.txt,A2,2018III,personal letter,34,5,4.441,6.8,13,7.554,8.233,61,3,24,0.688,3.889,32.056,0.031,57.344,1.65,0.375,1.2,0.059,0.088,0.088,0.118,0.118
+A2_2018III_003-002.txt,A2,2018III,personal letter,35,10,4.657,3.5,18,7.169,9.038,69,5,27,0.765,4.459,46.354,0.022,64.736,1.581,0.5,1.8,0.086,0.086,0.114,0.2,0.257
+A2_2018III_003-006.txt,A2,2018III,personal letter,52,8,4.808,6.5,30,9.828,9.41,99,11,39,0.723,4.959,45.782,0.022,123.704,1.837,0.468,1.75,0.038,0.038,0.038,0.077,0.154
+A2_2018III_003-007.txt,A2,2018III,personal letter,65,9,4.662,7.222,21,9.445,9.011,120,11,44,0.667,5.164,41.344,0.024,72,1.569,0.5,1.588,0.062,0.077,0.077,0.123,0.185
+A2_2018III_003-012.txt,A2,2018III,personal letter,56,7,4.464,8,20,9.957,9.866,106,10,46,0.818,6.068,80.025,0.012,141.167,2.298,0.473,1.636,0.036,0.036,0.036,0.054,0.143
+A2_2018III_003-025.txt,A2,2018III,personal letter,42,8,4.952,5.25,27,9.828,10.058,84,11,31,0.732,4.685,44.148,0.023,78.447,1.837,0.488,1.444,0.048,0.071,0.071,0.143,0.19
+A2_2018III_003-029.txt,A2,2018III,personal letter,42,9,4.31,4.667,9,5.822,6.459,72,2,31,0.725,4.585,42.315,0.024,89.6,2.012,0.4,1.714,0.048,0.048,0.048,0.048,0.095
+A2_2018III_003-031.txt,A2,2018III,personal letter,32,6,4.5,5.333,21,8.842,8.246,59,6,23,0.719,4.066,36.371,0.027,71.68,1.65,0.406,1.6,0.094,0.094,0.094,0.156,0.219
+A2_2018III_003-041.txt,A2,2018III,personal letter,39,7,5.154,5.571,26,9.607,12.301,85,9,33,0.846,5.284,80.343,0.012,-1,1.919,0.462,1.111,0.103,0.103,0.103,0.154,0.256
+A2_2018III_003-042.txt,A2,2018III,personal letter,41,9,4.878,4.556,27,8.167,9.211,80,7,31,0.75,4.743,47.302,0.021,112,1.919,0.4,2.125,0.024,0.024,0.024,0.098,0.171
+A2_2018III_003-046.txt,A2,2018III,personal letter,65,10,4.231,6.5,16,7.169,7.283,109,5,47,0.719,5.75,52.375,0.019,40.803,2,0.422,1.455,0.062,0.062,0.062,0.123,0.169
+A2_2018III_003-054.txt,A2,2018III,personal letter,44,7,4.318,6.286,20,8.418,7.78,78,6,30,0.682,4.523,37.39,0.027,54.208,1.633,0.432,1,0.091,0.114,0.114,0.136,0.159
+A2_2018III_003-058.txt,A2,2018III,personal letter,45,5,4.689,9,27,10.794,9.947,84,9,36,0.791,5.185,60.24,0.017,103.544,1.732,0.419,2,0.044,0.044,0.067,0.089,0.178
+A2_2018III_003-063.txt,A2,2018III,personal letter,33,7,4.667,4.714,26,8.842,9.133,64,7,24,0.719,4.066,36.371,0.027,47.787,1.443,0.531,1.625,0.061,0.061,0.061,0.091,0.182
+A2_2018III_003-065.txt,A2,2018III,personal letter,44,4,4.568,11,27,11.208,11.495,85,8,27,0.585,3.748,25.752,0.039,41,1.919,0.488,1.333,0.068,0.068,0.068,0.114,0.136
+A2_2018III_003-066.txt,A2,2018III,personal letter,50,10,5.34,5,27,9.387,11.612,107,12,32,0.6,4.025,28.367,0.035,45,1.373,0.756,1.467,0.1,0.1,0.1,0.2,0.2
+A2_2018III_003-083.txt,A2,2018III,personal letter,36,5,4.778,7.2,24,9.387,9.835,69,6,30,0.848,4.874,74.409,0.013,152.46,2,0.545,1.8,0.083,0.083,0.083,0.111,0.167
+A2_2018III_003-085.txt,A2,2018III,personal letter,48,8,4.542,6,21,8.473,9.367,92,7,36,0.75,5.196,52.093,0.019,80.64,1.706,0.5,1.6,0.062,0.062,0.062,0.083,0.146
+A2_2018III_003-087.txt,A2,2018III,personal letter,73,14,4.603,5.214,18,8.842,9.074,140,14,50,0.676,5.697,46.415,0.022,128.316,2.167,0.465,1.471,0.096,0.096,0.096,0.123,0.192
+A2_2018III_003-100.txt,A2,2018III,personal letter,47,10,4.83,4.7,22,8.549,9.592,93,9,36,0.744,4.88,47.879,0.021,73.96,1.75,0.512,1.5,0.085,0.085,0.085,0.149,0.213
+A2_2018III_003-101.txt,A2,2018III,personal letter,41,9,4.585,4.556,14,7.794,8.635,78,6,32,0.769,4.804,51.157,0.02,141.96,2.353,0.436,1.286,0.073,0.073,0.073,0.098,0.195
+A2_2018III_003-103.txt,A2,2018III,personal letter,63,11,4.794,5.727,23,8.576,9.682,123,10,42,0.656,5.121,40.046,0.025,86.823,2.008,0.459,1.5,0.063,0.079,0.079,0.111,0.238
+A2_2018III_003-110.txt,A2,2018III,personal letter,71,12,5.239,5.917,31,10.126,11.813,151,18,43,0.588,4.851,33.553,0.03,37.147,1.581,0.515,1.667,0.056,0.07,0.07,0.099,0.197
+A2_2018II_001-010.txt,A2,2018II,personal letter,30,6,5.167,5,25,10.126,10.353,61,9,25,0.846,4.315,63.543,0.016,63.093,1.069,0.692,2.111,0,0,0,0.033,0.167
+A2_2018II_001-025.txt,A2,2018II,personal letter,51,5,4.353,10.2,22,10.355,8.663,82,8,43,0.795,4.964,58.463,0.017,68.6,1.179,0.769,1.571,0.059,0.059,0.078,0.078,0.118
+A2_2018II_001-039.txt,A2,2018II,personal letter,40,6,4.775,6.667,27,9.726,10.02,78,8,32,0.795,4.964,58.463,0.017,60.84,1.5,0.718,1.615,0.05,0.05,0.075,0.125,0.15
+A2_2018II_002-026.txt,A2,2018II,personal letter,43,6,5.023,7.167,26,9.726,11.354,88,8,33,0.75,4.743,47.302,0.021,74.667,1.565,0.6,1.667,0.047,0.047,0.07,0.093,0.186
+A2_2018II_002-042.txt,A2,2018II,personal letter,57,9,4.596,6.333,20,8.842,8.824,106,9,42,0.7,4.95,42.907,0.023,40.876,1.569,0.52,1.765,0.018,0.035,0.07,0.088,0.14
+A2_2018II_002-066.txt,A2,2018II,personal letter,34,5,4.588,6.8,24,9.387,9.274,64,6,27,0.767,4.199,43.538,0.023,63,2.012,0.633,1.455,0,0,0,0.029,0.059
+A2_2018II_002-076.txt,A2,2018II,personal letter,56,9,4.518,6.222,21,9.151,9.172,106,10,33,0.558,4.022,26.736,0.037,58.24,1.826,0.577,1.429,0.018,0.018,0.018,0.036,0.089
+A2_2018II_002-089.txt,A2,2018II,personal letter,44,7,4.477,6.286,18,8.418,8.048,79,6,38,0.829,4.902,67.218,0.015,114.333,2.132,0.543,1.667,0.023,0.023,0.023,0.045,0.114
+A2_2018II_002-105.txt,A2,2018II,personal letter,46,11,4.326,4.182,17,7.348,8.615,88,6,30,0.619,4.012,29.13,0.034,14,1.373,0.619,1.462,0.022,0.022,0.065,0.087,0.087
+A2_2018II_002-126.txt,A2,2018II,personal letter,69,11,3.957,6.273,14,6.574,5.806,108,4,43,0.576,4.426,30.165,0.033,40.807,1.569,0.559,1.75,0,0,0.014,0.029,0.043
+A2_2018II_002-134.txt,A2,2018II,personal letter,38,5,4.684,7.6,23,9.387,9.111,70,6,26,0.688,3.889,32.056,0.031,40.96,1.414,0.625,1.8,0.026,0.026,0.026,0.053,0.158
+A2_2018II_003-019.txt,A2,2018II,personal letter,46,6,5.174,7.667,27,9.726,11.77,95,8,38,0.789,4.867,55.976,0.018,80.864,1.336,0.658,1.556,0.043,0.065,0.065,0.087,0.109
+A2_2018II_003-022.txt,A2,2018II,personal letter,51,10,4.882,5.1,23,9.387,10.693,105,12,40,0.75,4.975,49.777,0.02,17.161,1.837,0.727,1.474,0,0,0.02,0.059,0.118
+A2_2018II_004-050.txt,A2,2018II,personal letter,53,6,4.396,8.833,24,10.504,8.783,94,10,39,0.708,4.907,43.458,0.023,58.647,1.569,0.5,1.667,0.057,0.057,0.057,0.075,0.189
+A2_2018II_004-051.txt,A2,2018II,personal letter,58,6,4.276,9.667,27,9.726,8.321,99,8,38,0.63,4.627,34.395,0.029,33.124,1.643,0.5,1.818,0,0,0,0,0.017
+A2_2018II_004-062.txt,A2,2018II,personal letter,72,9,4.764,8,26,10.254,9.655,135,14,48,0.645,5.08,38.866,0.026,28.853,1.323,0.629,1.357,0.042,0.042,0.042,0.056,0.111
+A2_2018II_004-077.txt,A2,2018II,personal letter,49,7,4.531,7,21,7.957,6.887,82,5,37,0.707,4.529,39.825,0.025,58.835,1.492,0.585,1.571,0.02,0.02,0.02,0.02,0.061
+A2_2018II_004-087.txt,A2,2018II,personal letter,33,4,5.03,8.25,26,9.516,10.512,64,5,29,0.867,4.747,80.839,0.012,84,1.443,0.667,1.833,0.03,0.03,0.03,0.061,0.182
+A2_2018II_004-093.txt,A2,2018II,personal letter,20,2,4.85,10,30,13.024,11.91,40,6,19,0.929,3.474,93.979,0.011,14,1.732,0.714,1.286,0,0,0,0.05,0.1
+A2_2018II_004-094.txt,A2,2018II,personal letter,43,6,5.14,7.167,37,11.855,11.903,90,14,37,0.861,5.167,85.879,0.012,72.576,1.492,0.667,1.5,0.116,0.116,0.116,0.14,0.186
+A2_2018II_004-101.txt,A2,2018II,personal letter,49,8,4.939,6.125,29,10.126,9.435,94,12,38,0.773,5.126,55.541,0.018,67.76,1.25,0.568,1.429,0,0.02,0.082,0.082,0.122
+A2_2018II_004-105.txt,A2,2018II,personal letter,46,11,5,4.182,22,8.576,9.897,93,10,39,0.837,5.49,79.618,0.013,86.287,1.569,0.674,1.5,0.065,0.065,0.087,0.109,0.196
+A2_2018II_004-111.txt,A2,2018II,personal letter,49,7,4.755,7,23,8.842,10.258,96,7,37,0.75,5.196,52.093,0.019,107.52,1.919,0.562,1.538,0.02,0.041,0.041,0.061,0.122
+A2_2018II_004-118.txt,A2,2018II,personal letter,56,10,4.946,5.6,23,8.239,9.14,107,8,40,0.686,4.901,41.063,0.024,56.022,1.765,0.627,1.562,0.036,0.036,0.054,0.089,0.107
+A2_2018II_004-136.txt,A2,2018II,personal letter,44,7,4.205,6.286,15,7.448,6.171,72,4,32,0.667,4,31.671,0.032,36,1.279,0.556,1.4,0.045,0.045,0.045,0.068,0.091
+A2_2018II_004-138.txt,A2,2018II,personal letter,65,10,4.415,6.5,20,8.239,7.459,113,8,39,0.554,4.143,27.4,0.036,34.734,1.237,0.554,1.611,0.031,0.031,0.031,0.077,0.108
+A2_2018II_004-139.txt,A2,2018II,personal letter,49,8,4.898,6.125,22,8.473,9.435,94,7,38,0.744,4.88,47.879,0.021,57.524,1.765,0.605,1.8,0.02,0.02,0.041,0.041,0.122
+A2_2018II_004-142.txt,A2,2018II,personal letter,44,7,5.045,6.286,34,10.914,11.534,92,13,33,0.714,4.226,37.568,0.027,57.167,1.565,0.6,1.333,0.045,0.068,0.068,0.091,0.159
+A2_2018II_004-148.txt,A2,2018II,personal letter,53,5,4.038,10.6,18,9.889,8.804,91,7,35,0.633,4.429,33.083,0.03,56.023,1.512,0.551,1.417,0,0,0.019,0.038,0.075
+A2_2018II_004-158.txt,A2,2018II,personal letter,36,5,5.472,7.2,43,11.979,11.801,75,12,34,0.941,5.488,205.118,0.005,161.84,1.604,0.647,1.5,0.111,0.139,0.139,0.194,0.278
+A2_2018IV_001-003.txt,A2,2018IV,description/narration,41,7,5.39,5.857,33,10.914,12.309,89,13,30,0.725,4.585,42.315,0.024,64,1.5,0.675,1.312,0.073,0.122,0.122,0.146,0.244
+A2_2018IV_002-007.txt,A2,2018IV,description/narration,34,5,6.118,6.8,60,14.265,15.868,83,19,26,0.758,4.352,44.035,0.023,43.56,2,0.667,1.333,0,0.029,0.029,0.088,0.235
+A2_2018IV_002-011.txt,A2,2018IV,description/narration,45,7,5.622,6.429,49,12.785,14.713,106,20,30,0.69,4.475,37.719,0.027,98.784,1.492,0.571,1.667,0.089,0.156,0.156,0.156,0.244
+A2_2018IV_002-015.txt,A2,2018IV,description/narration,39,9,5.769,4.333,45,10.504,13.028,89,15,25,0.606,3.482,24.413,0.041,43.56,1.342,0.545,1.857,0,0.026,0.026,0.026,0.128
+A2_2018IV_002-021.txt,A2,2018IV,description/narration,42,10,5.143,4.2,26,7.909,9.929,85,7,31,0.725,4.585,42.315,0.024,26.226,1.765,0.6,1.7,0,0.024,0.024,0.048,0.143
+A2_2018IV_003-002.txt,A2,2018IV,description/narration,36,6,4.722,6,28,9.726,10.678,73,8,26,0.714,4.226,37.568,0.027,42.875,1.604,0.486,1.444,0,0.028,0.028,0.056,0.222
+A2_2018IV_003-004.txt,A2,2018IV,description/narration,87,12,4.54,7.25,20,8.599,8.803,159,11,49,0.538,4.756,30.662,0.033,42.759,1.46,0.436,1.923,0.023,0.034,0.034,0.046,0.103
+A2_2018IV_003-006.txt,A2,2018IV,description/narration,47,10,4.915,4.7,28,9.643,10.345,96,13,31,0.674,4.422,35.914,0.028,51.772,1.837,0.558,1.5,0.021,0.021,0.021,0.043,0.149
+A2_2018IV_003-010.txt,A2,2018IV,description/narration,35,7,5.029,5,25,8.418,10.634,72,6,28,0.806,4.49,54.819,0.018,53.816,1.604,0.548,1.25,0,0,0,0.057,0.2
+A2_2018IV_003-014.txt,A2,2018IV,description/narration,47,8,4.915,5.875,29,9.828,10.803,96,11,32,0.651,4.27,32.976,0.03,51.772,1.342,0.535,1.8,0.021,0.043,0.043,0.085,0.149
+A2_2018IV_003-029.txt,A2,2018IV,description/narration,45,10,5.022,4.5,27,8.842,9.765,90,10,28,0.605,3.965,28.119,0.036,43.143,1.701,0.605,1.556,0.044,0.089,0.089,0.111,0.289
+A2_2018IV_003-031.txt,A2,2018IV,description/narration,34,6,5.735,5.667,41,10.126,12.302,74,9,24,0.733,4.017,37.298,0.027,126,1.65,0.5,1.5,0.059,0.118,0.118,0.118,0.206
+A2_2018IV_003-050.txt,A2,2018IV,description/narration,34,7,5.382,4.857,37,10.609,13.722,79,12,23,0.688,3.889,32.056,0.031,21.831,1.492,0.562,1.8,0,0,0,0.059,0.088
+A2_2018IV_003-053.txt,A2,2018IV,description/narration,67,11,5.418,6.091,36,11.567,12.675,147,24,44,0.641,5.125,38.841,0.026,81.92,1.768,0.516,1.786,0.015,0.015,0.015,0.045,0.179
+A2_2018IV_003-057.txt,A2,2018IV,description/narration,36,6,5.667,6,45,12.458,14.283,84,16,26,0.706,4.116,35.702,0.028,46.24,1.5,0.618,1.273,0.083,0.083,0.083,0.111,0.306
+A2_2018IV_003-058.txt,A2,2018IV,description/narration,59,6,4.847,9.833,30,11.538,11.445,116,13,45,0.764,5.663,59.551,0.017,121,1.701,0.527,1.417,0,0,0,0.017,0.136
+A2_2018IV_003-066.txt,A2,2018IV,description/narration,65,12,4.662,5.417,24,9.075,8.67,122,13,40,0.619,4.914,35.793,0.028,69.458,1.715,0.524,1.462,0,0,0,0.031,0.092
+A2_2018IV_003-073.txt,A2,2018IV,description/narration,44,8,4.886,5.5,28,9.828,11.228,92,11,30,0.667,4.32,34.455,0.029,26.051,1.492,0.595,1.727,0.045,0.045,0.045,0.091,0.159
+A2_2018IV_003-076.txt,A2,2018IV,description/narration,40,7,5.6,5.714,41,10.914,13.779,92,13,32,0.811,4.932,62.172,0.016,76.664,2.353,0.595,1.5,0.05,0.075,0.075,0.125,0.225
+A2_2018IV_003-080.txt,A2,2018IV,description/narration,37,7,4.892,5.286,30,8.842,7.52,66,7,27,0.722,4.333,39.461,0.025,51.84,2.041,0.611,1.667,0.027,0.027,0.027,0.027,0.189
+A2_2018IV_003-082.txt,A2,2018IV,description/narration,46,8,5.283,5.75,32,11.208,12.561,101,16,33,0.714,4.629,41.52,0.024,98.784,1.565,0.619,1.533,0.065,0.087,0.087,0.174,0.304
+A2_2018IV_003-085.txt,A2,2018IV,description/narration,53,6,5.943,8.833,54,15.248,17.689,134,27,40,0.766,5.251,55.597,0.018,77.315,1.565,0.553,1.308,0.038,0.075,0.075,0.094,0.226
+A2_2018IV_003-086.txt,A2,2018IV,description/narration,36,7,4.667,5.143,16,7.957,10.016,72,5,27,0.743,4.395,42.525,0.024,42.875,1.5,0.486,1.667,0,0.028,0.028,0.056,0.194
+A2_2018IV_003-088.txt,A2,2018IV,description/narration,40,7,5.375,5.714,41,11.492,13.484,91,15,26,0.641,4.003,30.182,0.033,47.32,1.336,0.59,1.615,0.025,0.075,0.075,0.15,0.3
+A2_2018IV_003-089.txt,A2,2018IV,description/narration,38,9,5.737,4.222,38,10.746,14.625,92,16,26,0.727,4.178,38.39,0.026,43.56,1.565,0.636,1.667,0,0.053,0.053,0.079,0.132
+A2_2018IV_003-091.txt,A2,2018IV,description/narration,48,6,5.312,8,50,13.295,13.343,105,19,29,0.605,3.965,28.119,0.036,21.5,1.492,0.512,1.714,0.042,0.042,0.042,0.042,0.104
+A2_2018IV_003-092.txt,A2,2018IV,description/narration,67,6,5.328,11.167,40,13.817,13.95,143,21,43,0.636,5.17,38.836,0.026,38.5,1.429,0.561,1.571,0.03,0.045,0.045,0.06,0.134
+A2_2018IV_004-002.txt,A2,2018IV,description/narration,33,5,5.455,6.6,34,12.341,14.875,78,13,26,0.774,4.311,46.076,0.022,53.816,1.871,0.516,1.571,0.03,0.03,0.03,0.061,0.152
+A2_2018IV_004-003.txt,A2,2018IV,description/narration,62,4,4.823,15.5,36,14.555,13.674,122,16,40,0.638,4.858,36.677,0.027,36.358,1.569,0.448,1.75,0,0,0.032,0.048,0.129
+A2_2018IV_004-005.txt,A2,2018IV,description/narration,39,7,5.923,5.571,44,9.957,12.603,86,10,31,0.771,4.564,48.709,0.021,42.875,1.75,0.6,1.5,0.026,0.077,0.103,0.154,0.231
+A2_2018I_001-014.txt,A2,2018I,personal letter,39,9,4.872,4.333,27,8.842,9.095,76,9,32,0.811,4.932,62.172,0.016,95.83,2.121,0.649,1.308,0.026,0.026,0.051,0.103,0.282
+A2_2018I_001-015.txt,A2,2018I,personal letter,72,12,4.194,6,13,7.794,7.236,125,8,43,0.585,4.713,32.462,0.031,44.032,1.739,0.4,1.917,0.042,0.042,0.056,0.069,0.125
+A2_2018I_001-023.txt,A2,2018I,personal letter,38,6,5.737,6.333,38,11.538,15.138,91,13,26,0.676,4.11,33.258,0.03,38.332,1.765,0.649,1,0,0,0,0.026,0.105
+A2_2018I_001-025.txt,A2,2018I,personal letter,61,7,5.459,8.714,38,12.785,13.343,132,20,43,0.709,5.259,46.713,0.021,121,2.121,0.455,1.583,0.033,0.049,0.049,0.049,0.115
+A2_2018I_001-027.txt,A2,2018I,personal letter,75,11,4.773,6.818,24,9.096,8.781,138,12,46,0.606,5.103,36.234,0.028,88.218,2.167,0.507,1.429,0.027,0.027,0.027,0.04,0.093
+A2_2018I_001-032.txt,A2,2018I,personal letter,45,10,4.978,4.5,29,9.387,9.765,90,12,34,0.73,4.439,41.382,0.024,76.664,2.157,0.514,1.25,0.022,0.022,0.022,0.044,0.156
+A2_2018I_001-034.txt,A2,2018I,personal letter,66,11,4.97,6,24,9.34,11.065,136,13,43,0.656,5.121,40.046,0.025,74.42,1.732,0.393,1.7,0,0,0,0.076,0.152
+A2_2018I_001-042.txt,A2,2018I,personal letter,43,9,5.186,4.778,28,9.995,10.697,89,13,33,0.737,4.542,43.329,0.023,57.76,1.789,0.526,1.571,0.023,0.023,0.023,0.023,0.116
+A2_2018I_001-046.txt,A2,2018I,personal letter,66,9,4.591,7.333,22,9.445,9.082,122,11,41,0.579,4.371,29.908,0.033,64.98,1.667,0.386,1.667,0.015,0.015,0.015,0.061,0.076
+A2_2018I_001-053.txt,A2,2018I,personal letter,37,8,5.027,4.625,24,8.473,9.495,73,7,34,0.938,5.303,186.111,0.005,286.72,1.886,0.5,1.625,0,0,0,0.054,0.162
+A2_2018I_001-058.txt,A2,2018I,personal letter,46,11,5.065,4.182,22,8.576,10.911,93,10,32,0.682,4.523,37.39,0.027,54.88,1.886,0.636,1.462,0.022,0.022,0.022,0.043,0.196
+A2_2018I_001-065.txt,A2,2018I,personal letter,48,9,5,5.333,24,9.995,11.073,100,13,41,0.841,5.578,82.645,0.012,90.347,1.837,0.455,1.5,0.021,0.021,0.042,0.042,0.146
+A2_2018I_001-071.txt,A2,2018I,personal letter,33,7,5.455,4.714,38,10.29,11.279,70,11,23,0.704,3.657,30.912,0.032,34.02,1.789,0.333,1.333,0.061,0.061,0.091,0.121,0.212
+A2_2018I_001-093.txt,A2,2018I,personal letter,44,7,5.227,6.286,31,10.29,11.802,93,11,36,0.814,5.337,68.722,0.015,172.573,2.245,0.465,1.714,0.023,0.023,0.045,0.068,0.114
+A2_2018I_001-094.txt,A2,2018I,personal letter,40,7,4.3,5.714,16,8.418,7.584,71,6,28,0.711,4.38,38.719,0.026,67.387,2.132,0.395,1.4,0,0,0,0,0.05
+A2_2018I_001-112.txt,A2,2018I,personal letter,62,14,4.839,4.429,25,8.193,8.786,119,11,41,0.644,4.947,37.791,0.026,38.078,1.697,0.492,1.5,0.032,0.048,0.048,0.065,0.129
+A2_2018I_001-115.txt,A2,2018I,personal letter,56,10,4.304,5.6,18,8.239,7.665,100,8,36,0.636,4.719,35.529,0.028,70.583,2.229,0.4,1.5,0,0,0,0.018,0.089
+A2_2018I_001-116.txt,A2,2018I,personal letter,42,7,4.762,6,32,10.29,8.383,77,11,28,0.667,4.32,34.455,0.029,54.88,1.919,0.476,1.444,0,0,0,0.048,0.19
+A2_2018I_001-122.txt,A2,2018I,personal letter,67,10,4.552,6.7,19,9.121,8.862,124,11,44,0.667,5.164,41.344,0.024,60,1.826,0.45,1.714,0,0,0,0,0.09
+A2_2018I_002-014.txt,A2,2018I,personal letter,44,6,4.568,7.333,19,9.3,9.529,83,7,29,0.65,4.111,31.589,0.032,40.727,1.789,0.5,1,0,0,0,0.023,0.114
+A2_2018I_002-025.txt,A2,2018I,personal letter,35,5,6,7,53,13.348,15.46,84,16,27,0.758,4.352,44.035,0.023,60.984,1.565,0.727,1.625,0,0.057,0.057,0.057,0.2
+A2_2018I_003-003.txt,A2,2018I,personal letter,30,5,4.933,6,26,9.387,9.17,57,6,24,0.769,3.922,40.46,0.025,63.093,1.25,0.538,1.4,0,0,0,0.033,0.167
+A2_2018I_003-006.txt,A2,2018I,personal letter,32,5,5,6.4,25,10.355,11.244,66,8,21,0.667,3.464,26.79,0.037,34.02,0.943,0.519,1.333,0,0,0,0.031,0.156
+A2_2018I_003-009.txt,A2,2018I,personal letter,32,7,5.062,4.571,26,9.236,11.268,68,8,27,0.833,4.564,63.449,0.016,126,1.443,0.633,1.444,0,0,0.031,0.062,0.188
+A2_2018I_003-011.txt,A2,2018I,personal letter,38,7,4.921,5.429,24,9.236,10.127,76,8,32,0.824,4.802,64.048,0.016,80.92,1.886,0.676,1,0,0,0,0.079,0.211
+A2_2018I_003-022.txt,A2,2018I,personal letter,45,7,5.333,6.429,31,11.492,12.353,97,15,30,0.667,4.32,34.455,0.029,49.392,1.789,0.571,1,0,0,0.022,0.022,0.089
+A2_2018I_003-038.txt,A2,2018I,personal letter,49,7,5.98,7,46,13.024,15.556,118,21,40,0.857,5.555,90.627,0.011,164.64,1.919,0.69,1.333,0,0.02,0.02,0.122,0.224
+A2_2018I_003-040.txt,A2,2018I,personal letter,37,4,5.351,9.25,36,13.428,13.531,80,13,29,0.733,4.017,37.298,0.027,84,1.336,0.533,1.143,0.054,0.054,0.054,0.135,0.27
+A2_2018I_003-053.txt,A2,2018I,personal letter,51,8,5.706,6.375,44,11.698,13.504,115,18,39,0.778,5.217,57.66,0.017,70.875,2.157,0.533,1.778,0.02,0.02,0.02,0.059,0.216
+A2_2018I_004-005.txt,A2,2018I,personal letter,38,6,5.526,6.333,35,11.208,12.964,84,12,35,0.914,5.409,141.058,0.007,-1,2.449,0.571,1.25,0,0.026,0.026,0.026,0.079
+A2_2020II_002-007.txt,A2,2020II,personal letter,54,10,4.63,5.4,18,7.909,7.494,96,7,42,0.769,5.547,59.506,0.017,84.124,2.041,0.615,1.467,0.074,0.074,0.074,0.093,0.185
+A2_2020II_002-019.txt,A2,2020II,personal letter,65,9,4.646,7.222,24,9.445,9.374,122,11,43,0.639,4.993,37.78,0.026,86.823,2.008,0.525,1.692,0.046,0.046,0.046,0.092,0.169
+A2_2020II_002-027.txt,A2,2020II,personal letter,51,9,5.255,5.667,33,10.504,12.302,111,15,39,0.755,5.286,53.92,0.019,112.047,2.353,0.49,1.6,0.078,0.098,0.118,0.196,0.294
+A2_2020II_002-028.txt,A2,2020II,personal letter,46,7,4.717,6.571,24,8.842,9.803,89,7,30,0.628,4.117,30.399,0.033,51.772,1.765,0.581,1.462,0.022,0.043,0.065,0.13,0.304
+A2_2020II_002-044.txt,A2,2020II,personal letter,46,9,4.826,5.111,25,9.445,10.773,95,11,37,0.804,5.455,67.326,0.015,148.12,2.157,0.609,1.833,0.022,0.022,0.022,0.065,0.152
+A2_2020II_002-054.txt,A2,2020II,personal letter,45,6,5.289,7.5,30,11.208,13.557,100,12,36,0.8,5.367,64.939,0.015,113.4,2.373,0.6,1.222,0.067,0.067,0.089,0.133,0.289
+A2_2020II_004-001.txt,A2,2020II,personal letter,53,8,4.566,6.625,24,9.188,7.922,94,9,39,0.731,5.27,49.775,0.02,94.64,1.961,0.462,1.667,0.019,0.019,0.019,0.057,0.17
+A2_2020II_004-029.txt,A2,2020II,personal letter,44,11,5.545,4,31,8.296,10.911,93,9,33,0.738,4.783,46.003,0.022,98.784,1.919,0.619,1.143,0.114,0.114,0.114,0.227,0.341
+A2_2020II_004-033.txt,A2,2020II,personal letter,80,11,4.888,7.273,27,10.832,11.879,167,20,54,0.667,5.888,46.813,0.021,106.47,1.852,0.538,1.474,0.05,0.05,0.05,0.125,0.238
+A2_2020II_004-042.txt,A2,2020II,personal letter,43,11,4.814,3.909,18,8.001,8.711,83,8,32,0.738,4.783,46.003,0.022,123.48,2.268,0.5,1.375,0.047,0.047,0.07,0.14,0.233
+A2_2020II_004-043.txt,A2,2020II,personal letter,129,15,4.465,8.6,21,9.559,8.986,232,19,76,0.586,6.629,44.042,0.023,82.93,1.912,0.453,1.84,0.023,0.023,0.023,0.062,0.124
+A2_2020II_004-046.txt,A2,2020II,personal letter,64,13,4.641,4.923,19,8.384,8.639,121,11,44,0.677,5.334,43.735,0.023,82.794,2.121,0.452,1.643,0.062,0.078,0.078,0.141,0.25
+A2_2020II_004-050.txt,A2,2020II,personal letter,40,8,4.925,5,22,8.473,9.37,78,7,33,0.821,5.124,67.846,0.015,141.96,1.75,0.615,1.364,0.025,0.025,0.05,0.1,0.225
+A2_2020II_004-055.txt,A2,2020II,personal letter,35,8,5.057,4.375,30,9.516,10.391,72,10,28,0.788,4.526,51.279,0.02,101.64,1.65,0.606,1.75,0.086,0.114,0.143,0.171,0.229
+A2_2020II_004-061.txt,A2,2020II,personal letter,47,8,4.447,5.875,17,8.842,8.795,88,8,35,0.733,4.919,46.721,0.021,81,1.961,0.444,1.5,0.021,0.064,0.064,0.106,0.213
+A2_2020II_004-068.txt,A2,2020II,personal letter,42,7,5.333,6,35,10.914,11.755,89,13,34,0.8,5.06,60.982,0.016,149.333,1.919,0.625,1.533,0.071,0.071,0.071,0.119,0.333
+A2_2020II_004-076.txt,A2,2020II,personal letter,36,6,4.889,6,20,9.726,11.006,74,8,30,0.833,5,70.434,0.014,181.44,2.236,0.611,1.273,0.083,0.139,0.139,0.194,0.361
+A2_2020II_004-077.txt,A2,2020II,personal letter,59,11,4.966,5.364,27,9.574,10.302,119,14,45,0.763,5.859,61.38,0.016,44.783,2.008,0.458,1.833,0.034,0.034,0.051,0.119,0.22
+A2_2020II_004-088.txt,A2,2020II,personal letter,45,8,5.356,5.625,32,10.686,13.088,101,14,32,0.711,4.77,42.504,0.024,113.4,2.121,0.511,1.6,0.044,0.044,0.044,0.156,0.289
+A2_2020II_004-089.txt,A2,2020II,personal letter,46,9,4.891,5.111,25,9.726,8.977,88,12,33,0.705,4.673,40.891,0.024,77.44,1.961,0.477,1.667,0,0,0,0.065,0.196
+A2_2020II_004-103.txt,A2,2020II,personal letter,41,7,4.488,5.857,28,9.236,7.992,74,8,27,0.65,4.111,31.589,0.032,64,1.837,0.525,1.5,0,0,0,0.098,0.195
+A2_2020II_004-108.txt,A2,2020II,personal letter,42,6,4.929,7,28,10.126,11.021,85,9,33,0.78,4.998,55.644,0.018,117.67,1.919,0.537,1.8,0.071,0.071,0.095,0.119,0.262
+A2_2020II_004-110.txt,A2,2020II,personal letter,61,10,4.492,6.1,22,9.121,7.487,107,11,45,0.729,5.598,52.559,0.019,139.24,2.109,0.441,1.615,0.049,0.082,0.082,0.131,0.23
+A2_2020II_004-120.txt,A2,2020II,personal letter,36,4,5.167,9,28,10.686,12.831,76,7,30,0.824,4.802,64.048,0.016,323.68,1.65,0.412,1.714,0.028,0.028,0.056,0.111,0.194
+A2_2020II_004-130.txt,A2,2020II,personal letter,41,9,5.073,4.556,27,9.151,10.362,84,10,28,0.667,4.163,33.102,0.03,53.235,1.886,0.538,1.364,0.049,0.049,0.049,0.122,0.268
+A2_2020II_004-136.txt,A2,2020II,personal letter,52,7,4.404,7.429,19,8.842,8.638,94,7,36,0.686,4.901,41.063,0.024,80.92,1.765,0.451,1.545,0.038,0.038,0.058,0.115,0.231
+A2_2020II_004-147.txt,A2,2020II,personal letter,37,8,4.892,4.625,26,8.842,10.133,75,8,27,0.714,4.226,37.568,0.027,114.333,1.565,0.543,1.333,0.027,0.027,0.027,0.108,0.297
+A2_2020II_005-006.txt,A2,2020II,personal letter,66,9,4.864,7.333,29,10.504,10.87,132,15,47,0.708,5.706,50.4,0.02,98.583,2.058,0.615,1.733,0.061,0.076,0.091,0.212,0.242
+A2_2020II_005-014.txt,A2,2020II,personal letter,39,5,4.769,7.8,26,9.387,9.842,74,6,30,0.757,4.603,46.782,0.021,127.773,1.65,0.486,1.7,0.051,0.051,0.051,0.077,0.231
+A2_2020II_005-030.txt,A2,2020II,personal letter,63,10,4.825,6.3,25,9.643,9.53,121,13,44,0.694,5.461,46.547,0.021,119.591,1.826,0.468,1.357,0.032,0.032,0.032,0.111,0.19
+A2_2020IV_002-002.txt,A2,2020IV,description/narration,46,10,5.174,4.6,31,9.889,11.6,99,14,30,0.652,4.423,34.293,0.029,25.825,0.707,0.609,1.273,0.065,0.065,0.174,0.196,0.304
+A2_2020IV_002-003.txt,A2,2020IV,description/narration,42,9,6.048,4.667,43,11.645,14.606,101,20,28,0.667,4.32,34.455,0.029,54.88,0.471,0.714,1.188,0.095,0.095,0.19,0.31,0.381
+A2_2020IV_002-010.txt,A2,2020IV,description/narration,42,7,4.976,6,27,9.957,10.35,84,10,25,0.595,3.858,26.928,0.037,24.5,0.802,0.5,1.778,0,0,0.071,0.143,0.167
+A2_2020IV_002-011.txt,A2,2020IV,description/narration,41,4,4.439,10.25,27,11.208,9.392,70,8,28,0.683,4.373,36.161,0.028,39,0.949,0.561,1.25,0,0.024,0.098,0.122,0.146
+A2_2020IV_002-012.txt,A2,2020IV,description/narration,57,9,4.579,6.333,27,9.995,7.996,102,13,39,0.679,5.078,41.787,0.024,34.462,0.612,0.571,1.462,0.018,0.035,0.088,0.123,0.14
+A2_2020IV_002-015.txt,A2,2020IV,description/narration,36,5,4.889,7.2,38,11.979,11.474,74,12,21,0.559,3.258,21.369,0.047,21.313,0.866,0.529,1.6,0,0.028,0.167,0.222,0.306
+A2_2020IV_002-016.txt,A2,2020IV,description/narration,44,7,5.386,6.286,38,11.492,10.998,90,15,28,0.636,4.221,31.683,0.032,44,0.5,0.614,1.214,0.136,0.182,0.273,0.318,0.341
+A2_2020IV_003-004.txt,A2,2020IV,description/narration,61,8,4.541,7.625,27,9.828,10.017,117,11,32,0.525,4.097,26.195,0.038,23.192,0.981,0.443,1.25,0.016,0.033,0.164,0.164,0.18
+A2_2020IV_004-002.txt,A2,2020IV,description/narration,37,5,4.27,7.4,24,10.355,9.301,69,8,19,0.514,3.124,19.564,0.051,42.591,1.177,0.405,1.222,0,0,0.081,0.135,0.162
+A2_2020IV_004-029.txt,A2,2020IV,description/narration,32,4,5.25,8,33,12.162,12.605,68,10,20,0.625,3.536,25.556,0.039,35.84,0.632,0.531,1.273,0.062,0.062,0.188,0.219,0.281
+A2_2020IV_004-035.txt,A2,2020IV,description/narration,37,5,5.784,7.4,48,13.024,14.723,86,15,26,0.703,4.274,36.956,0.027,76.664,1.069,0.622,1.273,0.108,0.108,0.243,0.243,0.297
+A2_2020IV_004-037.txt,A2,2020IV,description/narration,44,7,4.591,6.286,24,8.842,8.048,79,7,28,0.636,4.221,31.683,0.032,29.806,1,0.568,1.3,0,0.023,0.114,0.159,0.227
+A2_2020IV_004-046.txt,A2,2020IV,description/narration,38,5,5.263,7.6,37,11.979,12.527,81,12,33,0.868,5.353,93.792,0.011,134.773,1.155,0.658,1.7,0.026,0.053,0.105,0.132,0.158
+A2_2020IV_004-047.txt,A2,2020IV,description/narration,42,9,4.81,4.667,28,9.726,9.268,82,12,33,0.769,4.804,51.157,0.02,85.176,0.802,0.564,1.077,0.048,0.071,0.19,0.214,0.262
+A2_2020IV_004-053.txt,A2,2020IV,description/narration,46,6,5.739,7.667,36,11.538,13.822,103,13,33,0.717,4.866,44.134,0.023,59.248,0.866,0.565,1.2,0.022,0.043,0.13,0.196,0.283
+A2_2020IV_004-067.txt,A2,2020IV,description/narration,37,6,4.541,6.167,25,9.3,9.139,70,7,26,0.703,4.274,36.956,0.027,54.76,0.943,0.432,1.333,0,0,0.108,0.135,0.135
+A2_2020IV_004-069.txt,A2,2020IV,description/narration,53,6,4.509,8.833,28,10.864,9.897,99,11,35,0.654,4.715,36.745,0.027,52,0.535,0.481,1.167,0.057,0.075,0.151,0.17,0.208
+A2_2020IV_004-078.txt,A2,2020IV,description/narration,32,5,5.594,6.4,44,11.602,13.087,71,11,22,0.677,3.772,30.278,0.033,44.847,0.866,0.581,1.375,0,0,0.094,0.125,0.188
+A2_2020IV_004-081.txt,A2,2020IV,description/narration,44,7,4.977,6.286,34,9.957,8.852,82,10,26,0.591,3.92,27.22,0.037,22.389,1.492,0.614,1.182,0.091,0.136,0.25,0.273,0.273
+A2_2020IV_004-091.txt,A2,2020IV,description/narration,54,7,4.667,7.714,35,11.766,11.019,108,16,30,0.547,3.983,26.141,0.038,17.667,0.471,0.509,1.143,0.056,0.074,0.204,0.259,0.315
+A2_2020IV_004-106.txt,A2,2020IV,description/narration,43,6,3.977,7.167,16,8.344,6.689,71,5,28,0.651,4.27,32.976,0.03,43,1.021,0.372,1.25,0.07,0.07,0.116,0.14,0.186
+A2_2020IV_004-111.txt,A2,2020IV,description/narration,38,7,4.289,5.429,24,9.236,7.643,68,8,25,0.629,3.719,27.225,0.037,35,0.866,0.543,1.143,0,0.053,0.132,0.158,0.158
+A2_2020IV_004-112.txt,A2,2020IV,description/narration,54,6,4.574,9,31,10.864,10.864,105,11,35,0.648,4.763,36.694,0.027,33.31,1.179,0.537,1.412,0.037,0.074,0.148,0.167,0.185
+A2_2020IV_004-117.txt,A2,2020IV,description/narration,39,7,5.385,5.571,36,11.208,12.301,85,14,32,0.821,5.124,67.846,0.015,106.47,1.5,0.615,1.429,0,0,0.103,0.154,0.154
+A2_2020IV_004-121.txt,A2,2020IV,description/narration,60,10,4.75,6,29,9.643,9.17,114,13,40,0.661,5.077,40.163,0.025,42.239,0.577,0.525,1.312,0.067,0.067,0.15,0.167,0.217
+A2_2020IV_004-126.txt,A2,2020IV,description/narration,68,10,4.971,6.8,32,10.126,8.58,124,15,41,0.597,4.887,34.275,0.029,36.601,0.588,0.507,1.263,0.118,0.147,0.25,0.279,0.294
+A2_2020IV_005-005.txt,A2,2020IV,description/narration,48,8,4.958,6,27,9.516,9.367,92,10,29,0.604,4.186,29.74,0.034,53.76,0.707,0.521,1.312,0.062,0.083,0.208,0.25,0.333
+A2_2020IV_005-025.txt,A2,2020IV,description/narration,39,7,4.615,5.571,26,9.236,8.367,72,8,28,0.703,4.274,36.956,0.027,37,0.866,0.568,1.25,0.103,0.154,0.231,0.282,0.333
+A2_2020IV_005-027.txt,A2,2020IV,description/narration,34,5,4.559,6.8,27,10.355,8.927,63,8,26,0.758,4.352,44.035,0.023,60.984,1.179,0.515,1.333,0.059,0.088,0.176,0.206,0.265
+A2_2020IV_005-029.txt,A2,2020IV,description/narration,48,9,5.5,5.333,37,10.254,11.073,100,14,31,0.646,4.474,34.277,0.029,30.979,0.802,0.646,1.3,0.104,0.125,0.25,0.292,0.312
+B1_2018III_001-040.txt,B1,2018III,description/narration,76,11,5.368,6.909,38,11.39,13.344,165,23,47,0.608,5.231,37.243,0.027,50.698,1.543,0.5,1.769,0.013,0.013,0.013,0.039,0.171
+B1_2018III_001-044.txt,B1,2018III,description/narration,72,8,5.778,9,48,13.428,15.126,166,26,45,0.62,5.222,37.975,0.026,100.82,1.947,0.521,1.571,0,0,0,0.028,0.139
+B1_2018III_002-007.txt,B1,2018III,description/narration,83,13,6.133,6.385,47,12.092,15.618,202,32,63,0.75,6.708,66.748,0.015,162.909,1.947,0.638,1.833,0.048,0.048,0.048,0.06,0.169
+B1_2018III_002-017.txt,B1,2018III,description/narration,110,12,5.073,9.167,40,12.311,12.149,220,31,59,0.51,5.197,31.999,0.031,38.533,1.852,0.452,1.643,0.009,0.009,0.009,0.027,0.173
+B1_2018III_002-018.txt,B1,2018III,description/narration,108,12,5.426,9,42,12.162,13.159,231,30,58,0.505,5.075,31.172,0.032,51.433,1.852,0.525,1.696,0.046,0.056,0.065,0.093,0.259
+B1_2018III_002-022.txt,B1,2018III,description/narration,117,18,5.504,6.5,39,11.208,14.88,264,36,65,0.532,5.555,34.884,0.029,70.267,1.588,0.505,1.474,0.034,0.034,0.043,0.077,0.171
+B1_2018III_002-023.txt,B1,2018III,description/narration,98,16,5.469,6.125,43,11.208,11.603,206,32,53,0.505,4.822,29.826,0.034,75.934,1.852,0.527,1.682,0.02,0.02,0.031,0.071,0.143
+B1_2018III_002-025.txt,B1,2018III,description/narration,85,7,5.612,12.143,47,14.956,15.383,189,30,54,0.622,5.632,40.892,0.024,104.596,2,0.463,2,0.024,0.035,0.035,0.047,0.153
+B1_2018III_002-028.txt,B1,2018III,description/narration,119,15,5.361,7.933,42,12.101,13.484,262,37,76,0.625,6.614,47.37,0.021,135.089,2.582,0.554,1.6,0.034,0.034,0.034,0.084,0.193
+B1_2018III_003-036.txt,B1,2018III,description/narration,128,23,5.266,5.565,34,10.756,12.497,269,41,73,0.568,6.168,40.212,0.025,121.114,1.732,0.585,1.548,0.039,0.039,0.039,0.047,0.148
+B1_2018III_003-040.txt,B1,2018III,description/narration,98,12,5.408,8.167,38,11.538,12.158,204,26,58,0.581,5.6,37.792,0.026,93,2.111,0.505,1.579,0.041,0.051,0.051,0.051,0.184`;
+
+    /**
+     * Parsib CSV-teksti objektide massiiviks ja arvutab tuletatud mõõdikud.
+     */
+    function parseDataset(csvText) {
+      try {
+        const lines = csvText.trim().split(/\r?\n/);
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(',').map((h) => h.trim());
+        const numericCols = new Set([
+          'sonad', 'laused', 'sonapikkus', 'lausepikkus', 'LIX', 'SMOG', 'FK',
+          'silbid', 'paljusilbilised_sonad', 'lemmad', 'TTR', 'RTTR', 'Uber',
+          'Maas', 'MTLD', 'CVV', 'leks_tihedus', 'S_abstr',
+          'harv_5000', 'harv_4000', 'harv_3000', 'harv_2000', 'harv_1000'
+        ]);
+
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          const parts = line.split(',');
+          if (parts.length !== headers.length) continue;
+
+          const record = {};
+          headers.forEach((col, idx) => {
+            const val = parts[idx].trim();
+            record[col] = numericCols.has(col) ? Number(val) : val;
+          });
+
+          // Paljusilbiliste sõnade osakaal (0..1 ja protsentides)
+          record.polysyllRatio = record.sonad > 0 ? record.paljusilbilised_sonad / record.sonad : 0;
+          record.polysyllPct = Number((record.polysyllRatio * 100).toFixed(2));
+          rows.push(record);
+        }
+        return rows;
+      } catch (err) {
+        console.error('Andmestiku parsimise viga:', err);
+        return [];
+      }
+    }
+
+    const ALL_DATA = parseDataset(RAW_CSV);
+
+    // Rakenduse olek
+    const state = {
+      scatterXAxis: 'polysyll', // 'polysyll' | 'sentlen'
+      sortField: 'SMOG',
+      sortAsc: false,
+      searchQuery: ''
+    };
+
+    // Chart.js instantsid
+    const charts = {
+      smogDist: null,
+      groupCompare: null,
+      scatter: null,
+      examSession: null
+    };
+
+    // Eesti keele vormindajad
+    const fmtNum = (val, decimals = 2) =>
+      Number.isFinite(val) ? val.toFixed(decimals).replace('.', ',') : '–';
+
+    const genreLabelEt = (genre) =>
+      genre === 'personal letter' ? 'Isiklik kiri' : 'Kirjeldus / jutustus';
+
+    // Statistilised funktsioonid
+    function calcMean(arr) {
+      if (!arr.length) return NaN;
+      return arr.reduce((acc, v) => acc + v, 0) / arr.length;
+    }
+
+    function calcMedian(arr) {
+      if (!arr.length) return NaN;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function calcStdDev(arr) {
+      if (arr.length < 2) return 0;
+      const mean = calcMean(arr);
+      const variance = arr.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (arr.length - 1);
+      return Math.sqrt(variance);
+    }
+
+    function calcPearson(xs, ys) {
+      const n = xs.length;
+      if (n < 2) return NaN;
+      const mx = calcMean(xs);
+      const my = calcMean(ys);
+      let num = 0;
+      let denX = 0;
+      let denY = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx;
+        const dy = ys[i] - my;
+        num += dx * dy;
+        denX += dx * dx;
+        denY += dy * dy;
+      }
+      const den = Math.sqrt(denX * denY);
+      return den === 0 ? NaN : num / den;
+    }
+
+    // Uuendab kiipide visuaalset stiili vastavalt linnukestele
+    function syncChipStyles() {
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        const chip = cb.nextElementSibling;
+        if (!chip) return;
+        if (cb.checked) {
+          chip.classList.remove('bg-white', 'text-slate-700', 'border-slate-200', 'hover:border-slate-300');
+          chip.classList.add('bg-teal-700', 'text-white', 'border-teal-700', 'shadow-xs');
+        } else {
+          chip.classList.remove('bg-teal-700', 'text-white', 'border-teal-700', 'shadow-xs');
+          chip.classList.add('bg-white', 'text-slate-700', 'border-slate-200', 'hover:border-slate-300');
+        }
+      });
+    }
+
+    // Tagastab aktiivsete filtrite alusel sobivad read
+    function getFilteredRows() {
+      const selectedLevels = Array.from(document.querySelectorAll('.level-checkbox:checked')).map((el) => el.value);
+      const selectedGenres = Array.from(document.querySelectorAll('.genre-checkbox:checked')).map((el) => el.value);
+      const selectedBuckets = Array.from(document.querySelectorAll('.smog-bucket:checked')).map((el) => ({
+        min: parseFloat(el.dataset.min),
+        max: parseFloat(el.dataset.max)
+      }));
+
+      const minCustom = parseFloat(document.getElementById('smogMinInput').value);
+      const maxCustom = parseFloat(document.getElementById('smogMaxInput').value);
+      const minBound = Number.isFinite(minCustom) ? minCustom : -Infinity;
+      const maxBound = Number.isFinite(maxCustom) ? maxCustom : Infinity;
+
+      const rows = ALL_DATA.filter((row) => {
+        if (!selectedLevels.includes(row.tase)) return false;
+        if (!selectedGenres.includes(row.tekstiliik)) return false;
+        if (row.SMOG < minBound || row.SMOG > maxBound) return false;
+
+        // Kui ükski vahemiku kiip pole valitud, ei sobi ükski tekst
+        if (selectedBuckets.length === 0) return false;
+
+        const inAnyBucket = selectedBuckets.some((b, idx) => {
+          // Viimane vahemik (> 12.5) on ülemise piiri suhtes kaasav
+          if (idx === selectedBuckets.length - 1 && b.max >= 19.9) {
+            return row.SMOG >= b.min && row.SMOG <= b.max;
+          }
+          return row.SMOG >= b.min && row.SMOG < b.max;
+        });
+
+        return inAnyBucket;
+      });
+
+      return { rows, selectedLevels, selectedGenres, selectedBuckets, minBound, maxBound };
+    }
+
+    // Uuendab aktiivse valiku kokkuvõtet päises
+    function updateFilterSummary(filteredCount, selectedLevels, selectedGenres, selectedBuckets, minBound, maxBound) {
+      const summaryEl = document.getElementById('activeFilterSummary');
+      const levelTxt = selectedLevels.length === 2 ? 'A2, B1' : (selectedLevels.join(', ') || 'puudub');
+      const genreTxt =
+        selectedGenres.length === 2
+          ? 'kõik liigid'
+          : (selectedGenres.map(genreLabelEt).join(', ') || 'puudub');
+      summaryEl.textContent = `Tasemed: ${levelTxt} · Liigid: ${genreTxt} · SMOG ${fmtNum(minBound, 1)}–${fmtNum(maxBound, 1)} (${selectedBuckets.length} vahemikku) → ${filteredCount} teksti`;
+    }
+
+    // Uuendab KPI kaarte
+    function updateKPIs(rows) {
+      const totalAll = ALL_DATA.length;
+      const n = rows.length;
+      const share = totalAll > 0 ? (n / totalAll) * 100 : 0;
+
+      document.getElementById('kpiCount').textContent = String(n);
+      document.getElementById('kpiShare').textContent = `${fmtNum(share, 1)}% valimist`;
+
+      const a2Count = rows.filter((r) => r.tase === 'A2').length;
+      const b1Count = rows.filter((r) => r.tase === 'B1').length;
+      document.getElementById('kpiBreakdown').textContent = `A2: ${a2Count} · B1: ${b1Count}`;
+
+      const smogs = rows.map((r) => r.SMOG);
+      const meanSmog = calcMean(smogs);
+      const medSmog = calcMedian(smogs);
+      const sdSmog = calcStdDev(smogs);
+      const minSmog = Math.min(...smogs);
+      const maxSmog = Math.max(...smogs);
+
+      document.getElementById('kpiSmogMean').textContent = fmtNum(meanSmog, 2);
+      document.getElementById('kpiSmogMedian').textContent = fmtNum(medSmog, 2);
+      document.getElementById('kpiSmogSd').textContent = fmtNum(sdSmog, 2);
+      document.getElementById('kpiSmogRange').textContent = `${fmtNum(minSmog, 2)}–${fmtNum(maxSmog, 2)}`;
+
+      const sentLens = rows.map((r) => r.lausepikkus);
+      const wordsArr = rows.map((r) => r.sonad);
+      document.getElementById('kpiSentLen').textContent = fmtNum(calcMean(sentLens), 2);
+      document.getElementById('kpiWordsAvg').textContent = fmtNum(calcMean(wordsArr), 1);
+
+      const totalWords = rows.reduce((s, r) => s + r.sonad, 0);
+      const totalPolysyll = rows.reduce((s, r) => s + r.paljusilbilised_sonad, 0);
+      const polyShare = totalWords > 0 ? (totalPolysyll / totalWords) * 100 : 0;
+      document.getElementById('kpiPolysyllRatio').textContent = `${fmtNum(polyShare, 1)}%`;
+
+      const corr = calcPearson(rows.map((r) => r.polysyllPct), smogs);
+      document.getElementById('kpiPolysyllCorr').textContent = Number.isFinite(corr)
+        ? `r = ${fmtNum(corr, 2)}`
+        : 'r = –';
+    }
+
+    // Initsialiseerib või uuendab 4 Chart.js joonist
+    function updateCharts(rows) {
+      // 1. SMOG-i jaotus (histogrammi laadsed vahemikud iga 1,0 punkti järel)
+      const binEdges = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+      const binLabels = [];
+      const binCounts = [];
+      for (let i = 0; i < binEdges.length - 1; i++) {
+        const lo = binEdges[i];
+        const hi = binEdges[i + 1];
+        binLabels.push(`${lo}–${hi}`);
+        const cnt = rows.filter((r) =>
+          i === binEdges.length - 2 ? r.SMOG >= lo && r.SMOG <= hi : r.SMOG >= lo && r.SMOG < hi
+        ).length;
+        binCounts.push(cnt);
+      }
+
+      if (!charts.smogDist) {
+        charts.smogDist = new Chart(document.getElementById('chartSmogDist'), {
+          type: 'bar',
+          data: {
+            labels: binLabels,
+            datasets: [{
+              label: 'Tekste',
+              data: binCounts,
+              backgroundColor: 'rgba(15, 118, 110, 0.78)',
+              borderColor: 'rgb(15, 118, 110)',
+              borderWidth: 1,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { title: { display: true, text: 'SMOG-indeksi vahemik', color: '#475569', font: { size: 11 } } },
+              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Tekstide arv', color: '#475569', font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        charts.smogDist.data.labels = binLabels;
+        charts.smogDist.data.datasets[0].data = binCounts;
+        charts.smogDist.update();
+      }
+
+      // 2. SMOG tekstiliigi ja keeletaseme lõikes (3 reaalset rühma andmestikus)
+      const groupDefs = [
+        { key: 'A2|personal letter', label: 'A2 · Isiklik kiri', color: 'rgba(13, 148, 136, 0.8)' },
+        { key: 'A2|description/narration', label: 'A2 · Kirjeldus/jutustus', color: 'rgba(109, 40, 217, 0.78)' },
+        { key: 'B1|description/narration', label: 'B1 · Kirjeldus/jutustus', color: 'rgba(217, 119, 6, 0.82)' }
+      ];
+
+      const groupLabels = [];
+      const groupMeans = [];
+      const groupMins = [];
+      const groupMaxs = [];
+      const groupColors = [];
+
+      groupDefs.forEach((gd) => {
+        const [lvl, gen] = gd.key.split('|');
+        const sub = rows.filter((r) => r.tase === lvl && r.tekstiliik === gen).map((r) => r.SMOG);
+        if (sub.length > 0) {
+          groupLabels.push(`${gd.label} (n=${sub.length})`);
+          groupMeans.push(Number(calcMean(sub).toFixed(2)));
+          groupMins.push(Number(Math.min(...sub).toFixed(2)));
+          groupMaxs.push(Number(Math.max(...sub).toFixed(2)));
+          groupColors.push(gd.color);
+        }
+      });
+
+      if (!charts.groupCompare) {
+        charts.groupCompare = new Chart(document.getElementById('chartGroupCompare'), {
+          type: 'bar',
+          data: {
+            labels: groupLabels,
+            datasets: [
+              {
+                type: 'bar',
+                label: 'Keskmine SMOG',
+                data: groupMeans,
+                backgroundColor: groupColors,
+                borderRadius: 6
+              },
+              {
+                type: 'line',
+                label: 'Maksimum (SMOG)',
+                data: groupMaxs,
+                borderColor: '#1e293b',
+                backgroundColor: '#1e293b',
+                pointRadius: 5,
+                pointStyle: 'triangle',
+                showLine: false
+              },
+              {
+                type: 'line',
+                label: 'Miinimum (SMOG)',
+                data: groupMins,
+                borderColor: '#64748b',
+                backgroundColor: '#64748b',
+                pointRadius: 5,
+                pointStyle: 'circle',
+                showLine: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: {
+              y: { min: 4, max: 17, title: { display: true, text: 'SMOG-indeks', color: '#475569', font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        charts.groupCompare.data.labels = groupLabels;
+        charts.groupCompare.data.datasets[0].data = groupMeans;
+        charts.groupCompare.data.datasets[0].backgroundColor = groupColors;
+        charts.groupCompare.data.datasets[1].data = groupMaxs;
+        charts.groupCompare.data.datasets[2].data = groupMins;
+        charts.groupCompare.update();
+      }
+
+      // 3. Hajuvusdiagramm: SMOG vs paljusilbilised (%) või keskmine lausepikkus
+      const isPolysyll = state.scatterXAxis === 'polysyll';
+      const xAccessor = (r) => (isPolysyll ? r.polysyllPct : r.lausepikkus);
+      const xTitle = isPolysyll ? 'Paljusilbilised sõnad (% sõnadest)' : 'Keskmine lausepikkus (sõnades)';
+
+      const letterPts = rows
+        .filter((r) => r.tekstiliik === 'personal letter')
+        .map((r) => ({ x: xAccessor(r), y: r.SMOG, fail: r.fail, tase: r.tase }));
+      const descPts = rows
+        .filter((r) => r.tekstiliik === 'description/narration')
+        .map((r) => ({ x: xAccessor(r), y: r.SMOG, fail: r.fail, tase: r.tase }));
+
+      if (!charts.scatter) {
+        charts.scatter = new Chart(document.getElementById('chartScatter'), {
+          type: 'scatter',
+          data: {
+            datasets: [
+              {
+                label: 'Isiklik kiri',
+                data: letterPts,
+                backgroundColor: 'rgba(13, 148, 136, 0.72)',
+                pointRadius: 4.5
+              },
+              {
+                label: 'Kirjeldus / jutustus',
+                data: descPts,
+                backgroundColor: 'rgba(109, 40, 217, 0.72)',
+                pointRadius: 4.5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const pt = ctx.raw;
+                    return `${pt.fail} (${pt.tase}): X=${fmtNum(pt.x, 1)}, SMOG=${fmtNum(pt.y, 2)}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { title: { display: true, text: xTitle, color: '#475569', font: { size: 11 } } },
+              y: { title: { display: true, text: 'SMOG-indeks', color: '#475569', font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        charts.scatter.data.datasets[0].data = letterPts;
+        charts.scatter.data.datasets[1].data = descPts;
+        charts.scatter.options.scales.x.title.text = xTitle;
+        charts.scatter.update();
+      }
+
+      // 4. Keskmine SMOG eksamiaegade lõikes
+      const sessionsOrder = ['2018I', '2018II', '2018III', '2018IV', '2020II', '2020IV'];
+      const activeSessions = sessionsOrder.filter((s) => rows.some((r) => r.eksamiaeg === s));
+      const sessionLabels = activeSessions.map((s) => {
+        const cnt = rows.filter((r) => r.eksamiaeg === s).length;
+        return `${s} (n=${cnt})`;
+      });
+      const sessionMeans = activeSessions.map((s) => {
+        const vals = rows.filter((r) => r.eksamiaeg === s).map((r) => r.SMOG);
+        return Number(calcMean(vals).toFixed(2));
+      });
+
+      if (!charts.examSession) {
+        charts.examSession = new Chart(document.getElementById('chartExamSession'), {
+          type: 'line',
+          data: {
+            labels: sessionLabels,
+            datasets: [{
+              label: 'Keskmine SMOG',
+              data: sessionMeans,
+              borderColor: '#0f766e',
+              backgroundColor: 'rgba(15, 118, 110, 0.16)',
+              fill: true,
+              tension: 0.25,
+              pointRadius: 5,
+              pointBackgroundColor: '#0f766e'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { title: { display: true, text: 'Eksamiaeg', color: '#475569', font: { size: 11 } } },
+              y: { suggestedMin: 7, suggestedMax: 14, title: { display: true, text: 'Keskmine SMOG', color: '#475569', font: { size: 11 } } }
+            }
+          }
+        });
+      } else {
+        charts.examSession.data.labels = sessionLabels;
+        charts.examSession.data.datasets[0].data = sessionMeans;
+        charts.examSession.update();
+      }
+    }
+
+    // Uuendab sorteeritavat ja otsitavat tabelit
+    function updateTable(rows) {
+      const q = state.searchQuery.trim().toLowerCase();
+      let list = rows.filter((r) => {
+        if (!q) return true;
+        return (
+          r.fail.toLowerCase().includes(q) ||
+          r.eksamiaeg.toLowerCase().includes(q) ||
+          r.tase.toLowerCase().includes(q) ||
+          r.tekstiliik.toLowerCase().includes(q)
+        );
+      });
+
+      const field = state.sortField;
+      const dir = state.sortAsc ? 1 : -1;
+      list = [...list].sort((a, b) => {
+        const va = a[field];
+        const vb = b[field];
+        if (typeof va === 'string' && typeof vb === 'string') {
+          return va.localeCompare(vb, 'et') * dir;
+        }
+        return (va - vb) * dir;
+      });
+
+      document.getElementById('tableCountLabel').textContent =
+        `Kuvatakse ${list.length} kirjet (valitud ${rows.length}-st)`;
+
+      // Nooleindikaatorite uuendus
+      document.querySelectorAll('th[data-sort]').forEach((th) => {
+        const arrow = th.querySelector('.sort-arrow');
+        if (!arrow) return;
+        if (th.dataset.sort === field) {
+          arrow.textContent = state.sortAsc ? '↑' : '↓';
+          arrow.classList.remove('text-slate-400');
+          arrow.classList.add('text-teal-700');
+        } else {
+          arrow.textContent = '↕';
+          arrow.classList.remove('text-teal-700');
+          arrow.classList.add('text-slate-400');
+        }
+      });
+
+      const tbody = document.getElementById('dataTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="px-4 py-8 text-center text-slate-500">
+              Otsingusõnale ei leidu sobivaid ridu.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list
+        .map((r) => {
+          const badgeClass =
+            r.tase === 'B1'
+              ? 'bg-amber-100 text-amber-900 border-amber-200'
+              : 'bg-teal-50 text-teal-800 border-teal-200';
+          return `
+            <tr class="hover:bg-stone-50/90 transition">
+              <td class="px-3.5 py-2.5 font-mono text-xs text-slate-900 whitespace-nowrap">${r.fail}</td>
+              <td class="px-3.5 py-2.5 whitespace-nowrap">
+                <span class="inline-block px-2 py-0.5 text-xs font-semibold rounded-md border ${badgeClass}">${r.tase}</span>
+              </td>
+              <td class="px-3.5 py-2.5 text-slate-700 whitespace-nowrap">${r.eksamiaeg}</td>
+              <td class="px-3.5 py-2.5 text-slate-700 whitespace-nowrap">${genreLabelEt(r.tekstiliik)}</td>
+              <td class="px-3.5 py-2.5 text-right font-semibold text-teal-900 whitespace-nowrap">${fmtNum(r.SMOG, 2)}</td>
+              <td class="px-3.5 py-2.5 text-right whitespace-nowrap">${r.sonad}</td>
+              <td class="px-3.5 py-2.5 text-right whitespace-nowrap">${fmtNum(r.lausepikkus, 2)}</td>
+              <td class="px-3.5 py-2.5 text-right whitespace-nowrap">${fmtNum(r.polysyllPct, 1)}%</td>
+              <td class="px-3.5 py-2.5 text-right whitespace-nowrap">${fmtNum(r.TTR, 3)}</td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    // Põhiline sünkroniseerimisfunktsioon
+    function refreshDashboard() {
+      syncChipStyles();
+      const { rows, selectedLevels, selectedGenres, selectedBuckets, minBound, maxBound } = getFilteredRows();
+      updateFilterSummary(rows.length, selectedLevels, selectedGenres, selectedBuckets, minBound, maxBound);
+
+      const emptyBox = document.getElementById('emptyStateBox');
+      const kpiSec = document.getElementById('kpiSection');
+      const chartsSec = document.getElementById('chartsSection');
+      const tableSec = document.getElementById('tableSection');
+
+      if (rows.length === 0) {
+        emptyBox.classList.remove('hidden');
+        kpiSec.classList.add('hidden');
+        chartsSec.classList.add('hidden');
+        tableSec.classList.add('hidden');
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+      kpiSec.classList.remove('hidden');
+      chartsSec.classList.remove('hidden');
+      tableSec.classList.remove('hidden');
+
+      updateKPIs(rows);
+      updateCharts(rows);
+      updateTable(rows);
+    }
+
+    // Lähtestab kõik filtrid algseisu
+    function resetFilters() {
+      document.querySelectorAll('.level-checkbox, .genre-checkbox, .smog-bucket').forEach((cb) => {
+        cb.checked = true;
+      });
+      document.getElementById('smogMinInput').value = '5.8';
+      document.getElementById('smogMaxInput').value = '15.3';
+      state.searchQuery = '';
+      document.getElementById('tableSearchInput').value = '';
+      refreshDashboard();
+    }
+
+    // Sündmuste sidumine pärast DOM-i laadimist
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.addEventListener('change', refreshDashboard);
+      });
+
+      document.getElementById('smogMinInput').addEventListener('input', refreshDashboard);
+      document.getElementById('smogMaxInput').addEventListener('input', refreshDashboard);
+
+      document.getElementById('selectAllLevelsBtn').addEventListener('click', () => {
+        document.querySelectorAll('.level-checkbox').forEach((cb) => (cb.checked = true));
+        refreshDashboard();
+      });
+
+      document.getElementById('selectAllGenresBtn').addEventListener('click', () => {
+        document.querySelectorAll('.genre-checkbox').forEach((cb) => (cb.checked = true));
+        refreshDashboard();
+      });
+
+      document.getElementById('selectAllSmogBucketsBtn').addEventListener('click', () => {
+        document.querySelectorAll('.smog-bucket').forEach((cb) => (cb.checked = true));
+        document.getElementById('smogMinInput').value = '5.8';
+        document.getElementById('smogMaxInput').value = '15.3';
+        refreshDashboard();
+      });
+
+      document.getElementById('resetAllBtn').addEventListener('click', resetFilters);
+      document.getElementById('emptyResetBtn').addEventListener('click', resetFilters);
+
+      // Hajuvusdiagrammi X-telje lüliti
+      document.querySelectorAll('.scatter-axis-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.scatterXAxis = btn.dataset.xaxis;
+          document.querySelectorAll('.scatter-axis-btn').forEach((b) => {
+            if (b === btn) {
+              b.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+              b.classList.remove('text-slate-600');
+            } else {
+              b.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
+              b.classList.add('text-slate-600');
+            }
+          });
+          const { rows } = getFilteredRows();
+          if (rows.length > 0) updateCharts(rows);
+        });
+      });
+
+      // Tabeli otsing ja sorteerimine
+      document.getElementById('tableSearchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        const { rows } = getFilteredRows();
+        updateTable(rows);
+      });
+
+      document.querySelectorAll('th[data-sort]').forEach((th) => {
+        th.addEventListener('click', () => {
+          const field = th.dataset.sort;
+          if (state.sortField === field) {
+            state.sortAsc = !state.sortAsc;
+          } else {
+            state.sortField = field;
+            state.sortAsc = field === 'fail' || field === 'tase' || field === 'eksamiaeg' || field === 'tekstiliik';
+          }
+          const { rows } = getFilteredRows();
+          updateTable(rows);
+        });
+      });
+
+      refreshDashboard();
+    });
+  </script>
+</body>
+</html>
